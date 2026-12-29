@@ -61,6 +61,18 @@
 
   let obstacles = [];
 
+  // Solid walls the player cannot pass through
+  const walls = [
+    { x: 165, y: 150, w: 20, h: 160 },
+    { x: 345, y: 0, w: 20, h: 120 },
+    { x: 345, y: 340, w: 20, h: 120 },
+    { x: 515, y: 165, w: 20, h: 130 },
+  ];
+
+  // Interactive terminals (press E or click when nearby)
+  let terminals = [];
+  const INTERACT_RANGE = 68;
+
   const pathways = [
     [
       { x: 0, y: 100 },
@@ -97,6 +109,65 @@
       { x: 430, y: 240, w: 22, h: 130, vy: -125 * speedBoost },
       { x: 590, y: 120, w: 22, h: 110, vy: 135 * speedBoost },
     ];
+  }
+
+  function buildTerminals() {
+    terminals = [
+      { id: "T-01", x: 110, y: 85, w: 30, h: 30, hacked: false },
+      { id: "T-02", x: 470, y: 65, w: 30, h: 30, hacked: false },
+      { id: "T-03", x: 695, y: 390, w: 30, h: 30, hacked: false },
+    ];
+  }
+
+  function isPlayerNearTerminal(term) {
+    const tx = term.x + term.w / 2;
+    const ty = term.y + term.h / 2;
+    return Math.hypot(player.x - tx, player.y - ty) <= INTERACT_RANGE;
+  }
+
+  function interactWithTerminal(target) {
+    if (state.mode !== "running" || !target || target.hacked) return;
+    target.hacked = true;
+    state.score += 150 * state.level;
+    updateHUD();
+  }
+
+  function resolveWallCollision(rect) {
+    const half = player.size / 2;
+    const left = player.x - half;
+    const right = player.x + half;
+    const top = player.y - half;
+    const bottom = player.y + half;
+
+    if (
+      right <= rect.x ||
+      left >= rect.x + rect.w ||
+      bottom <= rect.y ||
+      top >= rect.y + rect.h
+    ) {
+      return false;
+    }
+
+    const overlapLeft = right - rect.x;
+    const overlapRight = rect.x + rect.w - left;
+    const overlapTop = bottom - rect.y;
+    const overlapBottom = rect.y + rect.h - top;
+
+    const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+    if (minOverlap === overlapLeft) {
+      player.x = rect.x - half;
+      player.vx = Math.min(0, player.vx);
+    } else if (minOverlap === overlapRight) {
+      player.x = rect.x + rect.w + half;
+      player.vx = Math.max(0, player.vx);
+    } else if (minOverlap === overlapTop) {
+      player.y = rect.y - half;
+      player.vy = Math.min(0, player.vy);
+    } else {
+      player.y = rect.y + rect.h + half;
+      player.vy = Math.max(0, player.vy);
+    }
+    return true;
   }
 
   function spawnNode() {
@@ -197,6 +268,61 @@
     ctx.lineTo(-r, 0);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  }
+
+  function drawWalls() {
+    ctx.save();
+    walls.forEach((wall) => {
+      ctx.fillStyle = "rgba(15, 36, 70, 0.95)";
+      ctx.shadowColor = "rgba(0, 180, 255, 0.35)";
+      ctx.shadowBlur = 8;
+      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    });
+    ctx.restore();
+  }
+
+  function drawTerminals() {
+    ctx.save();
+    terminals.forEach((term) => {
+      const tx = term.x + term.w / 2;
+      const ty = term.y + term.h / 2;
+      const near = state.mode === "running" && isPlayerNearTerminal(term);
+
+      ctx.fillStyle = term.hacked ? "rgba(16, 185, 129, 0.25)" : "rgba(0, 240, 255, 0.16)";
+      ctx.strokeStyle = term.hacked ? "#34d399" : near ? "#e0fbff" : "#00f0ff";
+      ctx.shadowColor = term.hacked ? "#10b981" : "#00f0ff";
+      ctx.shadowBlur = near ? 18 : 10;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(term.x, term.y, term.w, term.h, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = term.hacked ? "#6ee7b7" : "#e6f7ff";
+      ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(term.hacked ? "OK" : term.id, tx, ty);
+
+      if (near && !term.hacked) {
+        ctx.fillStyle = "rgba(4, 10, 24, 0.85)";
+        ctx.strokeStyle = "#00f0ff";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(tx - 44, term.y - 24, 88, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#e0fbff";
+        ctx.font = "600 10px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillText("[E] / Click", tx, term.y - 15);
+      }
+    });
     ctx.restore();
   }
 
@@ -362,6 +488,9 @@
       player.vy = 0;
     }
 
+    // Prevent crossing solid walls
+    walls.forEach(resolveWallCollision);
+
     // Subtle rotation toward movement direction & glowing trail
     if (speed > 20) {
       const targetAngle = Math.atan2(player.vy, player.vx);
@@ -413,6 +542,8 @@
 
   function render() {
     drawBackground();
+    drawWalls();
+    drawTerminals();
     drawNode();
     drawObstacles();
     drawPlayer();
@@ -480,6 +611,7 @@
     state.lastTime = 0;
     resetPlayer();
     buildObstacles(1);
+    buildTerminals();
     spawnNode();
     updateHUD();
     render();
@@ -490,8 +622,32 @@
       e.preventDefault();
     }
     keys.add(e.key);
+    if (e.key === "e" || e.key === "E") {
+      const target = terminals.find((t) => !t.hacked && isPlayerNearTerminal(t));
+      if (target) interactWithTerminal(target);
+    }
     if (e.key === "p" || e.key === "P") togglePause();
     if (e.key === "r" || e.key === "R") resetGame();
+  });
+
+  canvas.addEventListener("click", (e) => {
+    if (state.mode !== "running") return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+
+    const clicked = terminals.find(
+      (t) =>
+        !t.hacked &&
+        isPlayerNearTerminal(t) &&
+        mx >= t.x - 10 &&
+        mx <= t.x + t.w + 10 &&
+        my >= t.y - 10 &&
+        my <= t.y + t.h + 10
+    );
+    if (clicked) interactWithTerminal(clicked);
   });
 
   window.addEventListener("keyup", (e) => {
@@ -504,6 +660,7 @@
 
   // Initialize
   buildObstacles(1);
+  buildTerminals();
   spawnNode();
   updateHUD();
   render();

@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CYBER // GRID — Game</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
+
 <body>
   <main class="game-shell">
     <header class="hud">
@@ -34,7 +36,8 @@
           <span class="metric-label">Progress</span>
           <span id="progressText" class="progress-pct">0%</span>
         </div>
-        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+          id="progressTrack">
           <div id="progressFill" class="progress-fill"></div>
         </div>
       </div>
@@ -44,11 +47,11 @@
       <aside class="objective-panel" aria-label="Objective panel">
         <h2 class="panel-title">Objective</h2>
         <p id="objectiveText" class="panel-text">
-          Collect <strong>5 Data Nodes</strong> while avoiding security barriers before time runs out.
+          Hack every terminal and reach the exit before time runs out. Data nodes are optional score bonuses.
         </p>
 
         <div class="objective-counter">
-          <span>Nodes Collected</span>
+          <span>Terminals Hacked</span>
           <span id="nodesCount" class="counter-value">0 / 5</span>
         </div>
 
@@ -60,26 +63,74 @@
           <li><kbd>E</kbd> or Click — Hack Terminal</li>
           <li><kbd>P</kbd> — Pause / Resume</li>
           <li><kbd>M</kbd> — Mute / Unmute Audio</li>
-          <li><kbd>R</kbd> — Reset</li>
+          <li><kbd>R</kbd> — Restart Level</li>
         </ul>
       </aside>
 
       <div class="canvas-frame">
         <canvas id="gameCanvas" width="800" height="460" aria-label="2D cyber game screen"></canvas>
+        <div id="screenOverlay" class="screen-overlay" aria-live="polite">
+          <section id="titleScreen" class="screen-card" aria-labelledby="titleScreenHeading">
+            <p class="screen-kicker">A THREE-LEVEL CYBER ESCAPE</p>
+            <h2 id="titleScreenHeading">CYBER // GRID</h2>
+            <p class="screen-copy">Hack every terminal, dodge security, and reach the exit.</p>
+            <div class="campaign-track" aria-label="Campaign: Level 1, Level 2, Level 3">
+              <span>01 <small>TUTORIAL</small></span>
+              <span>02 <small>BREACH</small></span>
+              <span>03 <small>FINAL VAULT</small></span>
+            </div>
+            <h3>Control Options</h3>
+            <p class="screen-copy">Move: <kbd>WASD</kbd> / <kbd>Arrow Keys</kbd> &nbsp; Hack: <kbd>E</kbd> / click</p>
+            <p class="screen-copy">Pause: <kbd>P</kbd> &nbsp; Restart level: <kbd>R</kbd> &nbsp; Audio: <kbd>M</kbd></p>
+            <button id="titleStartBtn" type="button">Start Game</button>
+          </section>
+          <section id="pauseScreen" class="screen-card" aria-labelledby="pauseScreenHeading" hidden>
+            <p class="screen-kicker">GAME PAUSED</p>
+            <h2 id="pauseScreenHeading">Take a breath.</h2>
+            <p class="screen-copy">Resume your escape or restart this level.</p>
+            <div class="screen-actions">
+              <button id="resumeBtn" type="button">Resume</button>
+              <button id="pauseRestartBtn" type="button">Restart Level</button>
+            </div>
+          </section>
+          <section id="levelCompleteScreen" class="screen-card" aria-labelledby="levelCompleteHeading" hidden>
+            <p class="screen-kicker">LEVEL COMPLETE</p>
+            <h2 id="levelCompleteHeading">Exit secured.</h2>
+            <p id="levelCompleteText" class="screen-copy">Level cleared. Continue your escape.</p>
+            <div class="screen-actions">
+              <button id="nextLevelBtn" type="button">Next Level</button>
+              <button id="replayLevelBtn" type="button">Replay Level</button>
+            </div>
+          </section>
+          <section id="gameOverScreen" class="screen-card" aria-labelledby="gameOverHeading" hidden>
+            <p class="screen-kicker">TIME EXPIRED</p>
+            <h2 id="gameOverHeading">System lockdown.</h2>
+            <p class="screen-copy">Restart this level and try another route.</p>
+            <div class="screen-actions">
+              <button id="gameOverRestartBtn" type="button">Restart Level</button>
+              <button id="gameOverReplayBtn" type="button">Replay Game</button>
+            </div>
+          </section>
+          <section id="victoryScreen" class="screen-card" aria-labelledby="victoryScreenHeading" hidden>
+            <p class="screen-kicker">ALL THREE LEVELS CLEARED</p>
+            <h2 id="victoryScreenHeading">You escaped!</h2>
+            <p class="screen-copy">The final vault is breached. Cyber Grid is yours.</p>
+            <p class="victory-score">Final score: <strong id="victoryScore">0</strong></p>
+            <button id="victoryReplayBtn" type="button">Replay Game</button>
+          </section>
+        </div>
       </div>
     </section>
 
     <footer class="controls">
-      <button id="startBtn" type="button">Start</button>
       <button id="pauseBtn" type="button" disabled>Pause</button>
-      <button id="replayL1Btn" type="button" style="display: none;">Replay Level 1</button>
-      <button id="continueL2Btn" type="button" style="display: none;">Continue to Level 2</button>
-      <button id="skipBtn" type="button">Skip Tutorial</button>
+      <button id="restartBtn" type="button">Restart Level</button>
+      <button id="replayBtn" type="button">Replay Game</button>
       <button id="muteBtn" type="button" aria-pressed="false">Sound: On</button>
-      <button id="resetBtn" type="button">Reset</button>
     </footer>
   </main>
 
   <script src="js/game.js"></script>
 </body>
+
 </html>

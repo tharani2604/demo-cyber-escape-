@@ -70,6 +70,7 @@
   };
 
   let obstacles = [];
+  let hazards = [];
 
   // Solid walls the player cannot pass through
   const walls = [
@@ -124,6 +125,7 @@
         { x: 260, y: 290, w: 24, h: 90, vy: 0 },
         { x: 590, y: 80, w: 24, h: 90, vy: 0 },
       ];
+      hazards = [];
       return;
     }
     const speedBoost = 1 + (level - 2) * 0.18;
@@ -131,6 +133,26 @@
       { x: 260, y: 80, w: 22, h: 120, vy: 110 * speedBoost },
       { x: 430, y: 240, w: 22, h: 130, vy: -125 * speedBoost },
       { x: 590, y: 120, w: 22, h: 110, vy: 135 * speedBoost },
+    ];
+    hazards = [
+      {
+        x: 310,
+        y: 230,
+        r: 12,
+        axis: "x",
+        min: 205,
+        max: 495,
+        v: 78 * speedBoost,
+      },
+      {
+        x: 645,
+        y: 160,
+        r: 12,
+        axis: "y",
+        min: 60,
+        max: 390,
+        v: 72 * speedBoost,
+      },
     ];
   }
 
@@ -450,6 +472,52 @@
     ctx.restore();
   }
 
+  function drawHazards() {
+    if (hazards.length === 0) return;
+    ctx.save();
+    hazards.forEach((h) => {
+      // Predictable dashed patrol track
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      if (h.axis === "x") {
+        ctx.moveTo(h.min, h.y);
+        ctx.lineTo(h.max, h.y);
+      } else {
+        ctx.moveTo(h.x, h.min);
+        ctx.lineTo(h.x, h.max);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Proximity warning ring when approaching player
+      const dist = Math.hypot(player.x - h.x, player.y - h.y);
+      if (dist < 95 && state.mode === "running") {
+        const pulse = 18 + Math.sin(state.time * 18) * 5;
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.7)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Digital hazard core
+      ctx.fillStyle = "#f59e0b";
+      ctx.shadowColor = "#fbbf24";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#fef3c7";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
   function drawObstacles() {
     ctx.save();
     obstacles.forEach((ob) => {
@@ -696,6 +764,41 @@
         player.y - half < ob.y + ob.h;
       if (hit) {
         state.flashTimer = 0.4;
+        state.timeLeft = Math.max(0, state.timeLeft - 3);
+        state.successMsg = "BARRIER HIT! -3s — Reset to START";
+        state.successTimer = 1.8;
+        resetPlayer();
+      }
+    });
+
+    // Slow-moving digital hazards with predictable paths
+    hazards.forEach((h) => {
+      if (h.axis === "x") {
+        h.x += h.v * dt;
+        if (h.x <= h.min) {
+          h.x = h.min;
+          h.v = Math.abs(h.v);
+        } else if (h.x >= h.max) {
+          h.x = h.max;
+          h.v = -Math.abs(h.v);
+        }
+      } else {
+        h.y += h.v * dt;
+        if (h.y <= h.min) {
+          h.y = h.min;
+          h.v = Math.abs(h.v);
+        } else if (h.y >= h.max) {
+          h.y = h.max;
+          h.v = -Math.abs(h.v);
+        }
+      }
+
+      const hit = Math.hypot(player.x - h.x, player.y - h.y) < half + h.r;
+      if (hit) {
+        state.flashTimer = 0.45;
+        state.timeLeft = Math.max(0, state.timeLeft - 3);
+        state.successMsg = "HAZARD HIT! -3s — Reset to START";
+        state.successTimer = 1.8;
         resetPlayer();
       }
     });
@@ -899,6 +1002,7 @@
     drawTerminals();
     drawNode();
     drawObstacles();
+    drawHazards();
     drawPlayer();
     drawSuccessToast();
     drawTutorialHint();

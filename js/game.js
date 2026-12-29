@@ -72,13 +72,8 @@
   let obstacles = [];
   let hazards = [];
 
-  // Solid walls the player cannot pass through
-  const walls = [
-    { x: 165, y: 150, w: 20, h: 160 },
-    { x: 345, y: 0, w: 20, h: 120 },
-    { x: 345, y: 340, w: 20, h: 120 },
-    { x: 515, y: 165, w: 20, h: 130 },
-  ];
+  // Solid walls the player cannot pass through (rebuilt per level)
+  let walls = [];
 
   // Interactive terminals (press E or click when nearby)
   let terminals = [];
@@ -118,7 +113,28 @@
     hue: i % 2 === 0 ? "#00f0ff" : "#1e90ff",
   }));
 
+  function buildWalls(level = state.level) {
+    if (level === 3) {
+      // Unique final vault design: central core + staggered security bulkheads
+      walls = [
+        { x: 165, y: 70, w: 20, h: 115 },
+        { x: 165, y: 275, w: 20, h: 115 },
+        { x: 355, y: 175, w: 90, h: 110 }, // Central vault core
+        { x: 545, y: 0, w: 20, h: 150 },
+        { x: 545, y: 310, w: 20, h: 150 },
+      ];
+      return;
+    }
+    walls = [
+      { x: 165, y: 150, w: 20, h: 160 },
+      { x: 345, y: 0, w: 20, h: 120 },
+      { x: 345, y: 340, w: 20, h: 120 },
+      { x: 515, y: 165, w: 20, h: 130 },
+    ];
+  }
+
   function buildObstacles(level) {
+    buildWalls(level);
     if (level === 1) {
       // Static obstacles for beginner-friendly Level 1 tutorial
       obstacles = [
@@ -126,6 +142,20 @@
         { x: 590, y: 80, w: 24, h: 90, vy: 0 },
       ];
       hazards = [];
+      return;
+    }
+    if (level === 3) {
+      // Final level: moderately harder barriers + 3 moving hazards
+      obstacles = [
+        { x: 265, y: 60, w: 20, h: 110, vy: 132 },
+        { x: 485, y: 250, w: 20, h: 115, vy: -145 },
+        { x: 640, y: 110, w: 20, h: 110, vy: 150 },
+      ];
+      hazards = [
+        { x: 280, y: 115, r: 12, axis: "x", min: 200, max: 520, v: 96 },
+        { x: 310, y: 345, r: 12, axis: "x", min: 200, max: 520, v: -92 },
+        { x: 615, y: 220, r: 12, axis: "y", min: 65, max: 395, v: 88 },
+      ];
       return;
     }
     const speedBoost = 1 + (level - 2) * 0.18;
@@ -169,10 +199,10 @@
         { id: "T-02", x: 585, y: 72, w: 34, h: 34, hacked: false, isObjective: true },
       ];
     } else {
+      // Level 3 final vault: two core terminals
       terminals = [
-        { id: "OBJ", x: 455, y: 72, w: 34, h: 34, hacked: false, isObjective: true },
-        { id: "T-01", x: 234, y: 358, w: 30, h: 30, hacked: false },
-        { id: "T-02", x: 635, y: 358, w: 30, h: 30, hacked: false },
+        { id: "C-1", x: 383, y: 65, w: 34, h: 34, hacked: false, isObjective: true },
+        { id: "C-2", x: 383, y: 365, w: 34, h: 34, hacked: false, isObjective: true },
       ];
     }
     exitGate.unlocked = false;
@@ -932,14 +962,20 @@
 
     ctx.fillStyle = "#6ee7b7";
     ctx.font = "800 28px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(`LEVEL ${state.level} COMPLETE`, canvas.width / 2, y + 42);
+    ctx.fillText(
+      state.level >= 3 ? "ESCAPE COMPLETE!" : `LEVEL ${state.level} COMPLETE`,
+      canvas.width / 2,
+      y + 42
+    );
 
     ctx.fillStyle = "#a7f3d0";
     ctx.font = "600 14px 'Segoe UI', system-ui, sans-serif";
     ctx.fillText(
       state.level === 1
         ? "Tutorial complete — all objectives cleared!"
-        : "All terminals hacked & exit reached!",
+        : state.level >= 3
+          ? "Final vault breached — you escaped Cyber Grid!"
+          : "All terminals hacked & exit reached!",
       canvas.width / 2,
       y + 74
     );

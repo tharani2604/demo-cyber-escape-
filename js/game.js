@@ -140,6 +140,12 @@
       terminals = [
         { id: "OBJ", x: 440, y: 213, w: 34, h: 34, hacked: false, isObjective: true },
       ];
+    } else if (level === 2) {
+      // Level 2: two separate target terminals (0/2 -> 1/2 -> 2/2)
+      terminals = [
+        { id: "T-01", x: 234, y: 358, w: 34, h: 34, hacked: false, isObjective: true },
+        { id: "T-02", x: 585, y: 72, w: 34, h: 34, hacked: false, isObjective: true },
+      ];
     } else {
       terminals = [
         { id: "OBJ", x: 455, y: 72, w: 34, h: 34, hacked: false, isObjective: true },
@@ -902,7 +908,7 @@
         state.level === 1 ? "LEVEL 1 — TUTORIAL" : `LEVEL ${state.level} READY`,
         state.level === 1
           ? "Press Start to learn movement, terminals & exit"
-          : "Press Start and activate all 3 terminals"
+          : `Press Start and activate all ${terminals.length} terminals`
       );
     } else if (state.mode === "paused") {
       drawBanner("PAUSED", "Press Resume or P to continue");

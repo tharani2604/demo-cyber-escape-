@@ -19,7 +19,59 @@
   const replayL1Btn = document.getElementById("replayL1Btn");
   const continueL2Btn = document.getElementById("continueL2Btn");
   const skipBtn = document.getElementById("skipBtn");
+  const muteBtn = document.getElementById("muteBtn");
   const resetBtn = document.getElementById("resetBtn");
+
+  // Optional Web Audio synthesizer (no external files required)
+  let audioCtx = null;
+  let muted = false;
+
+  function playTone(freq, duration, type = "sine", delay = 0) {
+    if (muted) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + delay);
+      osc.stop(audioCtx.currentTime + delay + duration);
+    } catch (_err) {
+      // Ignore audio errors if blocked by browser policy
+    }
+  }
+
+  function playSfx(name) {
+    if (name === "activate") {
+      playTone(520, 0.12, "triangle", 0);
+      playTone(780, 0.16, "triangle", 0.08);
+    } else if (name === "warning") {
+      playTone(220, 0.16, "sawtooth", 0);
+      playTone(165, 0.2, "sawtooth", 0.1);
+    } else if (name === "win") {
+      playTone(523, 0.16, "sine", 0);
+      playTone(659, 0.16, "sine", 0.12);
+      playTone(784, 0.28, "sine", 0.24);
+    } else if (name === "lose") {
+      playTone(260, 0.22, "sawtooth", 0);
+      playTone(170, 0.35, "sawtooth", 0.18);
+    }
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    if (muteBtn) {
+      muteBtn.textContent = muted ? "Sound: Off" : "Sound: On";
+      muteBtn.setAttribute("aria-pressed", String(muted));
+    }
+  }
 
   const TUTORIAL_DONE_KEY = "cyberGridTutorialDone";
 
@@ -227,6 +279,7 @@
     state.score += bonus;
 
     const { hacked, total } = getTerminalStats();
+    playSfx("activate");
     if (hacked >= total) {
       exitGate.unlocked = true;
       if (state.level === 1) state.tutorialStep = 3;
@@ -706,6 +759,7 @@
     if (state.timeLeft <= 0) {
       state.timeLeft = 0;
       state.mode = "gameover";
+      playSfx("lose");
       updateHUD();
       return;
     }
@@ -778,6 +832,7 @@
         localStorage.setItem(TUTORIAL_DONE_KEY, "true");
       }
       state.mode = "levelcomplete";
+      playSfx("win");
       spawnCelebrationBurst();
       updateHUD();
       return;
@@ -817,6 +872,7 @@
         state.timeLeft = Math.max(0, state.timeLeft - 3);
         state.successMsg = "BARRIER HIT! -3s — Reset to START";
         state.successTimer = 1.8;
+        playSfx("warning");
         resetPlayer();
       }
     });
@@ -849,6 +905,7 @@
         state.timeLeft = Math.max(0, state.timeLeft - 3);
         state.successMsg = "HAZARD HIT! -3s — Reset to START";
         state.successTimer = 1.8;
+        playSfx("warning");
         resetPlayer();
       }
     });
@@ -1215,6 +1272,7 @@
       if (target) interactWithTerminal(target);
     }
     if (e.key === "p" || e.key === "P") togglePause();
+    if (e.key === "m" || e.key === "M") toggleMute();
     if (e.key === "r" || e.key === "R") resetGame();
   });
 
@@ -1247,6 +1305,7 @@
   if (replayL1Btn) replayL1Btn.addEventListener("click", replayLevel1);
   if (continueL2Btn) continueL2Btn.addEventListener("click", continueToLevel2);
   if (skipBtn) skipBtn.addEventListener("click", skipTutorial);
+  if (muteBtn) muteBtn.addEventListener("click", toggleMute);
   resetBtn.addEventListener("click", resetGame);
 
   // Initialize (skip tutorial automatically if already completed)

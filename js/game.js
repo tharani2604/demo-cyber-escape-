@@ -211,7 +211,9 @@
     };
     statusEl.textContent = labels[state.mode];
     levelEl.textContent = state.level;
-    timerEl.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
+    const secsLeft = Math.max(0, Math.ceil(state.timeLeft));
+    timerEl.textContent = `${secsLeft}s`;
+    timerEl.classList.toggle("timer-low", state.mode === "running" && secsLeft <= 10);
     scoreEl.textContent = state.score;
 
     const pct = Math.min(100, Math.round((state.nodesCollected / NODES_PER_LEVEL) * 100));
@@ -665,6 +667,48 @@
     updateHUD();
   }
 
+  function drawFailureScreen() {
+    ctx.save();
+    ctx.fillStyle = "rgba(18, 4, 12, 0.82)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const w = 420;
+    const h = 156;
+    const x = (canvas.width - w) / 2;
+    const y = (canvas.height - h) / 2;
+
+    ctx.fillStyle = "rgba(28, 6, 18, 0.94)";
+    ctx.strokeStyle = "#ff4466";
+    ctx.shadowColor = "#ff4466";
+    ctx.shadowBlur = 22;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillStyle = "#ff6b81";
+    ctx.font = "800 28px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("SYSTEM LOCKDOWN", canvas.width / 2, y + 42);
+
+    ctx.fillStyle = "#ffd1dc";
+    ctx.font = "500 15px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(
+      `Time expired — Level ${state.level}  |  Final Score: ${state.score}`,
+      canvas.width / 2,
+      y + 82
+    );
+
+    ctx.fillStyle = "#93c5e8";
+    ctx.font = "400 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Press Start or Reset to try again", canvas.width / 2, y + 118);
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawStartAndExit();
@@ -680,7 +724,7 @@
     } else if (state.mode === "paused") {
       drawBanner("PAUSED", "Press Resume or P to continue");
     } else if (state.mode === "gameover") {
-      drawBanner("TIME UP", `Final Score: ${state.score} — Press Reset to play again`);
+      drawFailureScreen();
     }
   }
 

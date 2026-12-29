@@ -103,6 +103,21 @@ body {
   color: var(--text-primary);
 }
 
+.metric-value.timer-low {
+  color: #ff4d6d;
+  text-shadow: 0 0 10px rgba(255, 77, 109, 0.75);
+  animation: pulseTimer 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes pulseTimer {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .hud-progress {
   display: flex;
   flex-direction: column;

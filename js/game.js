@@ -1148,6 +1148,7 @@
     state.successTimer = 0;
     state.successMsg = "";
     state.burstParticles = [];
+    keys.clear();
     resetPlayer();
     buildObstacles(level);
     buildTerminals(level);
@@ -1230,6 +1231,10 @@
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.key);
+  });
+
+  window.addEventListener("blur", () => {
+    keys.clear();
   });
 
   titleStartBtn.addEventListener("click", startGame);

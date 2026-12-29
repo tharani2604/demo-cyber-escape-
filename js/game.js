@@ -73,22 +73,27 @@
   let terminals = [];
   const INTERACT_RANGE = 68;
 
+  // Starting point pad (left side of the escape room)
+  const startZone = { x: 26, y: 185, w: 72, h: 90 };
+
+  // Locked exit gate (right side — unlocks once the Objective Terminal is hacked)
+  const exitGate = { x: 750, y: 185, w: 26, h: 90, unlocked: false };
+
+  // Accessible glowing route pathways connecting Start -> Objective -> Exit
   const pathways = [
     [
-      { x: 0, y: 100 },
-      { x: 180, y: 100 },
-      { x: 240, y: 160 },
-      { x: 520, y: 160 },
-      { x: 590, y: 80 },
-      { x: 800, y: 80 },
+      { x: 62, y: 230 },
+      { x: 250, y: 230 },
+      { x: 250, y: 88 },
+      { x: 470, y: 88 },
+      { x: 470, y: 230 },
+      { x: 750, y: 230 },
     ],
     [
-      { x: 0, y: 365 },
-      { x: 140, y: 365 },
-      { x: 210, y: 300 },
-      { x: 460, y: 300 },
-      { x: 540, y: 385 },
-      { x: 800, y: 385 },
+      { x: 250, y: 230 },
+      { x: 250, y: 375 },
+      { x: 560, y: 375 },
+      { x: 560, y: 230 },
     ],
   ];
 
@@ -113,10 +118,11 @@
 
   function buildTerminals() {
     terminals = [
-      { id: "T-01", x: 110, y: 85, w: 30, h: 30, hacked: false },
-      { id: "T-02", x: 470, y: 65, w: 30, h: 30, hacked: false },
-      { id: "T-03", x: 695, y: 390, w: 30, h: 30, hacked: false },
+      { id: "OBJ", x: 455, y: 72, w: 34, h: 34, hacked: false, isObjective: true },
+      { id: "T-01", x: 234, y: 358, w: 30, h: 30, hacked: false },
+      { id: "T-02", x: 635, y: 358, w: 30, h: 30, hacked: false },
     ];
+    exitGate.unlocked = false;
   }
 
   function isPlayerNearTerminal(term) {
@@ -128,7 +134,10 @@
   function interactWithTerminal(target) {
     if (state.mode !== "running" || !target || target.hacked) return;
     target.hacked = true;
-    state.score += 150 * state.level;
+    state.score += target.isObjective ? 250 * state.level : 150 * state.level;
+    if (target.isObjective) {
+      exitGate.unlocked = true;
+    }
     updateHUD();
   }
 
@@ -268,6 +277,52 @@
     ctx.lineTo(-r, 0);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  }
+
+  function drawStartAndExit() {
+    ctx.save();
+
+    // Starting point pad
+    ctx.fillStyle = "rgba(0, 240, 255, 0.08)";
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.roundRect(startZone.x, startZone.y, startZone.w, startZone.h, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "rgba(0, 240, 255, 0.75)";
+    ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("START", startZone.x + startZone.w / 2, startZone.y - 10);
+
+    // Exit gate
+    const gx = exitGate.x;
+    const gy = exitGate.y;
+    const gw = exitGate.w;
+    const gh = exitGate.h;
+    ctx.fillStyle = exitGate.unlocked
+      ? "rgba(16, 185, 129, 0.25)"
+      : "rgba(255, 68, 102, 0.22)";
+    ctx.strokeStyle = exitGate.unlocked ? "#34d399" : "#ff4466";
+    ctx.shadowColor = exitGate.unlocked ? "#10b981" : "#ff4466";
+    ctx.shadowBlur = exitGate.unlocked ? 20 : 12;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(gx, gy, gw, gh, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = exitGate.unlocked ? "#6ee7b7" : "#ffd1dc";
+    ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(exitGate.unlocked ? "OPEN" : "LOCK", gx + gw / 2, gy + gh / 2);
+    ctx.fillText("EXIT", gx + gw / 2, gy - 10);
+
     ctx.restore();
   }
 
@@ -491,6 +546,27 @@
     // Prevent crossing solid walls
     walls.forEach(resolveWallCollision);
 
+    // Exit gate: blocks while locked, advances level once unlocked
+    if (!exitGate.unlocked) {
+      resolveWallCollision(exitGate);
+    } else if (
+      player.x + half > exitGate.x &&
+      player.x - half < exitGate.x + exitGate.w &&
+      player.y + half > exitGate.y &&
+      player.y - half < exitGate.y + exitGate.h
+    ) {
+      state.score += 300 * state.level;
+      state.level += 1;
+      state.nodesCollected = 0;
+      state.timeLeft = LEVEL_TIME;
+      resetPlayer();
+      buildObstacles(state.level);
+      buildTerminals();
+      spawnNode();
+      updateHUD();
+      return;
+    }
+
     // Subtle rotation toward movement direction & glowing trail
     if (speed > 20) {
       const targetAngle = Math.atan2(player.vy, player.vx);
@@ -542,6 +618,7 @@
 
   function render() {
     drawBackground();
+    drawStartAndExit();
     drawWalls();
     drawTerminals();
     drawNode();

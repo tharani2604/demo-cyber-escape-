@@ -27,7 +27,7 @@
   const NODES_PER_LEVEL = 5;
 
   const state = {
-    mode: "ready", // "ready" | "running" | "paused" | "gameover"
+    mode: "ready", // "ready" | "running" | "paused" | "gameover" | "levelcomplete"
     level: 1,
     score: 0,
     timeLeft: LEVEL_TIME,
@@ -133,18 +133,24 @@
     return Math.hypot(player.x - tx, player.y - ty) <= INTERACT_RANGE;
   }
 
+  function getTerminalStats() {
+    const total = terminals.length;
+    const hacked = terminals.filter((t) => t.hacked).length;
+    return { hacked, total };
+  }
+
   function interactWithTerminal(target) {
     if (state.mode !== "running" || !target || target.hacked) return;
     target.hacked = true;
     const bonus = target.isObjective ? 250 * state.level : 150 * state.level;
     state.score += bonus;
 
-    if (target.isObjective) {
+    const { hacked, total } = getTerminalStats();
+    if (hacked >= total) {
       exitGate.unlocked = true;
-      state.nodesCollected = Math.min(NODES_PER_LEVEL, state.nodesCollected + 1);
-      state.successMsg = `OBJ ACTIVATED! EXIT UNLOCKED (+${bonus})`;
+      state.successMsg = `ALL TERMINALS ACTIVE! EXIT UNLOCKED (+${bonus})`;
     } else {
-      state.successMsg = `${target.id} ACTIVATED! (+${bonus})`;
+      state.successMsg = `${target.id} ACTIVATED (${hacked}/${total}) (+${bonus})`;
     }
     state.successTimer = 2.8;
     updateHUD();
@@ -208,6 +214,7 @@
       running: "Active",
       paused: "Paused",
       gameover: "Time Up",
+      levelcomplete: "Cleared",
     };
     statusEl.textContent = labels[state.mode];
     levelEl.textContent = state.level;
@@ -216,17 +223,19 @@
     timerEl.classList.toggle("timer-low", state.mode === "running" && secsLeft <= 10);
     scoreEl.textContent = state.score;
 
-    const pct = Math.min(100, Math.round((state.nodesCollected / NODES_PER_LEVEL) * 100));
+    const { hacked, total } = getTerminalStats();
+    const pct = total > 0 ? Math.min(100, Math.round((hacked / total) * 100)) : 0;
     progressTextEl.textContent = `${pct}%`;
     progressFillEl.style.width = `${pct}%`;
     progressTrackEl.setAttribute("aria-valuenow", String(pct));
 
-    nodesCountEl.textContent = `${state.nodesCollected} / ${NODES_PER_LEVEL}`;
+    nodesCountEl.textContent = `${hacked} / ${total}`;
     objectiveTextEl.innerHTML = exitGate.unlocked
-      ? `<strong>Objective Complete!</strong> Exit gate is <span style="color:#34d399;font-weight:700">OPEN</span> — head to <strong>EXIT</strong>.`
-      : `Activate the <strong>OBJ Terminal</strong> (<kbd>E</kbd>) to unlock the Exit Gate, and collect <strong>${NODES_PER_LEVEL} Data Nodes</strong>.`;
+      ? `<strong>All Terminals Active!</strong> Exit gate is <span style="color:#34d399;font-weight:700">OPEN</span> — escape through <strong>EXIT</strong>.`
+      : `Activate all <strong>${total} Terminals</strong> (<kbd>E</kbd> or click) to unlock the Exit Gate.`;
 
     startBtn.disabled = state.mode === "running";
+    startBtn.textContent = state.mode === "levelcomplete" ? "Next Level" : "Start";
     pauseBtn.disabled = state.mode !== "running" && state.mode !== "paused";
     pauseBtn.textContent = state.mode === "paused" ? "Resume" : "Pause";
   }
@@ -597,7 +606,7 @@
     // Prevent crossing solid walls
     walls.forEach(resolveWallCollision);
 
-    // Exit gate: blocks while locked, advances level once unlocked
+    // Exit gate: blocks while locked, triggers Level Complete screen once unlocked
     if (!exitGate.unlocked) {
       resolveWallCollision(exitGate);
     } else if (
@@ -607,13 +616,7 @@
       player.y - half < exitGate.y + exitGate.h
     ) {
       state.score += 300 * state.level;
-      state.level += 1;
-      state.nodesCollected = 0;
-      state.timeLeft = LEVEL_TIME;
-      resetPlayer();
-      buildObstacles(state.level);
-      buildTerminals();
-      spawnNode();
+      state.mode = "levelcomplete";
       updateHUD();
       return;
     }
@@ -709,6 +712,48 @@
     ctx.restore();
   }
 
+  function drawLevelCompleteScreen() {
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 20, 16, 0.82)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const w = 440;
+    const h = 160;
+    const x = (canvas.width - w) / 2;
+    const y = (canvas.height - h) / 2;
+
+    ctx.fillStyle = "rgba(6, 36, 28, 0.94)";
+    ctx.strokeStyle = "#34d399";
+    ctx.shadowColor = "#10b981";
+    ctx.shadowBlur = 24;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillStyle = "#6ee7b7";
+    ctx.font = "800 28px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`LEVEL ${state.level} COMPLETE`, canvas.width / 2, y + 42);
+
+    ctx.fillStyle = "#d1fae5";
+    ctx.font = "500 15px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(
+      `Time Left: ${Math.max(0, Math.ceil(state.timeLeft))}s  |  Score: ${state.score}`,
+      canvas.width / 2,
+      y + 84
+    );
+
+    ctx.fillStyle = "#93c5e8";
+    ctx.font = "400 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Click Next Level to continue or Reset to restart", canvas.width / 2, y + 120);
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawStartAndExit();
@@ -720,11 +765,13 @@
     drawSuccessToast();
 
     if (state.mode === "ready") {
-      drawBanner("CYBER GRID READY", "Press Start and collect the glowing Data Nodes");
+      drawBanner("CYBER GRID READY", "Press Start and activate all 3 terminals");
     } else if (state.mode === "paused") {
       drawBanner("PAUSED", "Press Resume or P to continue");
     } else if (state.mode === "gameover") {
       drawFailureScreen();
+    } else if (state.mode === "levelcomplete") {
+      drawLevelCompleteScreen();
     }
   }
 
@@ -744,7 +791,19 @@
 
   function startGame() {
     if (state.mode === "running") return;
-    if (state.mode === "gameover") resetGame();
+    if (state.mode === "gameover") {
+      resetGame();
+    } else if (state.mode === "levelcomplete") {
+      state.level += 1;
+      state.nodesCollected = 0;
+      state.timeLeft = LEVEL_TIME;
+      state.flashTimer = 0;
+      state.successTimer = 0;
+      resetPlayer();
+      buildObstacles(state.level);
+      buildTerminals();
+      spawnNode();
+    }
     state.mode = "running";
     state.lastTime = 0;
     updateHUD();

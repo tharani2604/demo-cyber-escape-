@@ -43,8 +43,14 @@
   const player = {
     x: 80,
     y: canvas.height / 2,
+    vx: 0,
+    vy: 0,
     size: 26,
-    speed: 240,
+    accel: 1650,
+    maxSpeed: 280,
+    drag: 9,
+    angle: 0,
+    trail: [],
   };
 
   const node = {
@@ -101,6 +107,10 @@
   function resetPlayer() {
     player.x = 70;
     player.y = canvas.height / 2;
+    player.vx = 0;
+    player.vy = 0;
+    player.angle = 0;
+    player.trail = [];
   }
 
   function updateHUD() {
@@ -206,17 +216,47 @@
 
   function drawPlayer() {
     ctx.save();
+
+    // Glowing movement trail
+    player.trail.forEach((pt, idx) => {
+      const ratio = (idx + 1) / player.trail.length;
+      const r = (player.size * 0.42) * ratio;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = state.flashTimer > 0
+        ? `rgba(255, 68, 102, ${ratio * 0.35})`
+        : `rgba(0, 240, 255, ${ratio * 0.32})`;
+      ctx.fill();
+    });
+
+    const speedRatio = Math.min(1, Math.hypot(player.vx, player.vy) / player.maxSpeed);
+    const pulse = 1 + Math.sin(state.time * 7) * 0.05;
     const half = player.size / 2;
-    ctx.fillStyle = state.flashTimer > 0 ? "#ff8899" : "#1e90ff";
+
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+    ctx.scale(pulse + speedRatio * 0.1, pulse - speedRatio * 0.05);
+
+    // Outer neon aura
     ctx.shadowColor = state.flashTimer > 0 ? "#ff4466" : "#00f0ff";
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = 16 + speedRatio * 14;
+    ctx.fillStyle = state.flashTimer > 0 ? "#ff8899" : "#1e90ff";
     ctx.beginPath();
-    ctx.roundRect(player.x - half, player.y - half, player.size, player.size, 6);
+    ctx.roundRect(-half, -half, player.size, player.size, 6);
     ctx.fill();
 
+    // Border
     ctx.strokeStyle = "#e6f7ff";
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    // Inner glowing energy core
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = "#e0fbff";
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.5 + speedRatio * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 
@@ -272,23 +312,65 @@
       return;
     }
 
-    // Player movement
-    let dx = 0;
-    let dy = 0;
-    if (keys.has("ArrowUp") || keys.has("w") || keys.has("W")) dy -= 1;
-    if (keys.has("ArrowDown") || keys.has("s") || keys.has("S")) dy += 1;
-    if (keys.has("ArrowLeft") || keys.has("a") || keys.has("A")) dx -= 1;
-    if (keys.has("ArrowRight") || keys.has("d") || keys.has("D")) dx += 1;
+    // Smooth player movement with acceleration, drag & boundary clamping
+    let ax = 0;
+    let ay = 0;
+    if (keys.has("ArrowUp") || keys.has("w") || keys.has("W")) ay -= 1;
+    if (keys.has("ArrowDown") || keys.has("s") || keys.has("S")) ay += 1;
+    if (keys.has("ArrowLeft") || keys.has("a") || keys.has("A")) ax -= 1;
+    if (keys.has("ArrowRight") || keys.has("d") || keys.has("D")) ax += 1;
 
-    if (dx !== 0 && dy !== 0) {
+    if (ax !== 0 && ay !== 0) {
       const inv = 1 / Math.SQRT2;
-      dx *= inv;
-      dy *= inv;
+      ax *= inv;
+      ay *= inv;
     }
 
+    player.vx += ax * player.accel * dt;
+    player.vy += ay * player.accel * dt;
+
+    // Apply damping when no input on an axis
+    const damping = Math.exp(-player.drag * dt);
+    if (ax === 0) player.vx *= damping;
+    if (ay === 0) player.vy *= damping;
+
+    // Clamp max speed
+    const speed = Math.hypot(player.vx, player.vy);
+    if (speed > player.maxSpeed) {
+      const scale = player.maxSpeed / speed;
+      player.vx *= scale;
+      player.vy *= scale;
+    }
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Prevent crossing canvas boundaries
     const half = player.size / 2;
-    player.x = Math.max(half, Math.min(canvas.width - half, player.x + dx * player.speed * dt));
-    player.y = Math.max(half, Math.min(canvas.height - half, player.y + dy * player.speed * dt));
+    if (player.x < half) {
+      player.x = half;
+      player.vx = 0;
+    } else if (player.x > canvas.width - half) {
+      player.x = canvas.width - half;
+      player.vx = 0;
+    }
+    if (player.y < half) {
+      player.y = half;
+      player.vy = 0;
+    } else if (player.y > canvas.height - half) {
+      player.y = canvas.height - half;
+      player.vy = 0;
+    }
+
+    // Subtle rotation toward movement direction & glowing trail
+    if (speed > 20) {
+      const targetAngle = Math.atan2(player.vy, player.vx);
+      player.angle = targetAngle;
+      player.trail.push({ x: player.x, y: player.y });
+      if (player.trail.length > 10) player.trail.shift();
+    } else if (player.trail.length > 0) {
+      player.trail.shift();
+    }
 
     // Obstacle patrol & collision
     obstacles.forEach((ob) => {

@@ -3,20 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Game Project</title>
+  <title>Cyber Grid — Game</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <main class="game-container">
     <header class="hud">
-      <h1 class="game-title">Game Starter</h1>
+      <h1 class="game-title">CYBER // GRID</h1>
       <div class="hud-stats">
-        <span id="status">Ready</span>
-        <span id="score">Score: 0</span>
+        <span id="status" class="badge">Ready</span>
+        <span id="score" class="score-readout">Score: 0</span>
       </div>
     </header>
 
-    <canvas id="gameCanvas" width="800" height="500" aria-label="Game canvas"></canvas>
+    <div class="canvas-frame">
+      <canvas id="gameCanvas" width="800" height="500" aria-label="Game canvas"></canvas>
+    </div>
 
     <footer class="controls">
       <button id="startBtn" type="button">Start</button>

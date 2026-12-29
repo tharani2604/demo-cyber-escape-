@@ -93,12 +93,13 @@
     return;
   }
 
-  const LEVEL_TIME = 60;
+  const LEVEL_TIMES = { 1: 60, 2: 75, 3: 90 };
+  const getLevelTime = (level) => LEVEL_TIMES[level] || 75;
   const state = {
     mode: "title", // "title" | "running" | "paused" | "gameover" | "levelcomplete" | "victory"
     level: 1,
     score: 0,
-    timeLeft: LEVEL_TIME,
+    timeLeft: getLevelTime(1),
     time: 0,
     lastTime: 0,
     animationId: null,
@@ -206,16 +207,16 @@
       return;
     }
     if (level === 3) {
-      // Final level: moderately harder barriers + 3 moving hazards
+      // Final level: moderately harder barriers + 3 fair, readable moving hazards
       obstacles = [
-        { x: 265, y: 60, w: 20, h: 110, vy: 132 },
-        { x: 485, y: 250, w: 20, h: 115, vy: -145 },
-        { x: 640, y: 110, w: 20, h: 110, vy: 150 },
+        { x: 265, y: 60, w: 20, h: 110, vy: 118 },
+        { x: 485, y: 250, w: 20, h: 115, vy: -126 },
+        { x: 640, y: 110, w: 20, h: 110, vy: 130 },
       ];
       hazards = [
-        { x: 280, y: 115, r: 12, axis: "x", min: 200, max: 520, v: 96 },
-        { x: 310, y: 345, r: 12, axis: "x", min: 200, max: 520, v: -92 },
-        { x: 615, y: 220, r: 12, axis: "y", min: 65, max: 395, v: 88 },
+        { x: 280, y: 115, r: 12, axis: "x", min: 200, max: 520, v: 84 },
+        { x: 310, y: 345, r: 12, axis: "x", min: 200, max: 520, v: -82 },
+        { x: 615, y: 220, r: 12, axis: "y", min: 65, max: 395, v: 78 },
       ];
       return;
     }
@@ -1143,7 +1144,7 @@
     }
     state.level = level;
     state.tutorialStep = 1;
-    state.timeLeft = LEVEL_TIME;
+    state.timeLeft = getLevelTime(level);
     state.flashTimer = 0;
     state.successTimer = 0;
     state.successMsg = "";

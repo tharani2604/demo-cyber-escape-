@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Project</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="game-container">
+    <header class="hud">
+      <h1 class="game-title">Game Starter</h1>
+      <div class="hud-stats">
+        <span id="status">Ready</span>
+        <span id="score">Score: 0</span>
+      </div>
+    </header>
+
+    <canvas id="gameCanvas" width="800" height="500" aria-label="Game canvas"></canvas>
+
+    <footer class="controls">
+      <button id="startBtn" type="button">Start</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </footer>
+  </main>
+
+  <script src="js/game.js"></script>
+</body>
+</html>

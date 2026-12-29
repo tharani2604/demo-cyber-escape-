@@ -16,6 +16,7 @@
 
   const startBtn = document.getElementById("startBtn");
   const pauseBtn = document.getElementById("pauseBtn");
+  const skipBtn = document.getElementById("skipBtn");
   const resetBtn = document.getElementById("resetBtn");
 
   if (!canvas || !ctx) {
@@ -38,6 +39,7 @@
     flashTimer: 0,
     successMsg: "",
     successTimer: 0,
+    tutorialStep: 1, // 1: move, 2: activate terminal, 3: reach exit
   };
 
   const keys = new Set();
@@ -110,7 +112,15 @@
   }));
 
   function buildObstacles(level) {
-    const speedBoost = 1 + (level - 1) * 0.18;
+    if (level === 1) {
+      // Static obstacles for beginner-friendly Level 1 tutorial
+      obstacles = [
+        { x: 260, y: 290, w: 24, h: 90, vy: 0 },
+        { x: 590, y: 80, w: 24, h: 90, vy: 0 },
+      ];
+      return;
+    }
+    const speedBoost = 1 + (level - 2) * 0.18;
     obstacles = [
       { x: 260, y: 80, w: 22, h: 120, vy: 110 * speedBoost },
       { x: 430, y: 240, w: 22, h: 130, vy: -125 * speedBoost },
@@ -118,12 +128,19 @@
     ];
   }
 
-  function buildTerminals() {
-    terminals = [
-      { id: "OBJ", x: 455, y: 72, w: 34, h: 34, hacked: false, isObjective: true },
-      { id: "T-01", x: 234, y: 358, w: 30, h: 30, hacked: false },
-      { id: "T-02", x: 635, y: 358, w: 30, h: 30, hacked: false },
-    ];
+  function buildTerminals(level = state.level) {
+    if (level === 1) {
+      // Single easy terminal for the Level 1 tutorial
+      terminals = [
+        { id: "OBJ", x: 440, y: 213, w: 34, h: 34, hacked: false, isObjective: true },
+      ];
+    } else {
+      terminals = [
+        { id: "OBJ", x: 455, y: 72, w: 34, h: 34, hacked: false, isObjective: true },
+        { id: "T-01", x: 234, y: 358, w: 30, h: 30, hacked: false },
+        { id: "T-02", x: 635, y: 358, w: 30, h: 30, hacked: false },
+      ];
+    }
     exitGate.unlocked = false;
   }
 
@@ -148,6 +165,7 @@
     const { hacked, total } = getTerminalStats();
     if (hacked >= total) {
       exitGate.unlocked = true;
+      if (state.level === 1) state.tutorialStep = 3;
       state.successMsg = `ALL TERMINALS ACTIVE! EXIT UNLOCKED (+${bonus})`;
     } else {
       state.successMsg = `${target.id} ACTIVATED (${hacked}/${total}) (+${bonus})`;
@@ -238,6 +256,7 @@
     startBtn.textContent = state.mode === "levelcomplete" ? "Next Level" : "Start";
     pauseBtn.disabled = state.mode !== "running" && state.mode !== "paused";
     pauseBtn.textContent = state.mode === "paused" ? "Resume" : "Pause";
+    if (skipBtn) skipBtn.style.display = state.level === 1 ? "inline-block" : "none";
   }
 
   function drawBackground() {
@@ -627,6 +646,9 @@
       player.angle = targetAngle;
       player.trail.push({ x: player.x, y: player.y });
       if (player.trail.length > 10) player.trail.shift();
+      if (state.level === 1 && state.tutorialStep === 1) {
+        state.tutorialStep = 2;
+      }
     } else if (player.trail.length > 0) {
       player.trail.shift();
     }
@@ -754,6 +776,37 @@
     ctx.restore();
   }
 
+  function drawTutorialHint() {
+    if (state.level !== 1 || state.mode !== "running") return;
+    const messages = {
+      1: "STEP 1/3: Use WASD or Arrow Keys to move",
+      2: "STEP 2/3: Reach the glowing OBJ terminal & press E (or Click)",
+      3: "STEP 3/3: Exit gate is OPEN — walk into EXIT to finish!",
+    };
+    const text = messages[state.tutorialStep] || "";
+    if (!text) return;
+
+    ctx.save();
+    const w = 520;
+    const h = 34;
+    const x = (canvas.width - w) / 2;
+    const y = canvas.height - 46;
+    ctx.fillStyle = "rgba(4, 14, 30, 0.88)";
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.6)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#e0fbff";
+    ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, canvas.width / 2, y + h / 2);
+    ctx.restore();
+  }
+
   function render() {
     drawBackground();
     drawStartAndExit();
@@ -763,9 +816,15 @@
     drawObstacles();
     drawPlayer();
     drawSuccessToast();
+    drawTutorialHint();
 
     if (state.mode === "ready") {
-      drawBanner("CYBER GRID READY", "Press Start and activate all 3 terminals");
+      drawBanner(
+        state.level === 1 ? "LEVEL 1 — TUTORIAL" : `LEVEL ${state.level} READY`,
+        state.level === 1
+          ? "Press Start to learn movement, terminals & exit"
+          : "Press Start and activate all 3 terminals"
+      );
     } else if (state.mode === "paused") {
       drawBanner("PAUSED", "Press Resume or P to continue");
     } else if (state.mode === "gameover") {
@@ -827,6 +886,27 @@
     }
   }
 
+  function skipTutorial() {
+    if (state.level !== 1) return;
+    if (state.animationId !== null) {
+      window.cancelAnimationFrame(state.animationId);
+      state.animationId = null;
+    }
+    state.level = 2;
+    state.nodesCollected = 0;
+    state.timeLeft = LEVEL_TIME;
+    state.flashTimer = 0;
+    state.successTimer = 0;
+    state.mode = "running";
+    state.lastTime = 0;
+    resetPlayer();
+    buildObstacles(2);
+    buildTerminals(2);
+    spawnNode();
+    updateHUD();
+    state.animationId = window.requestAnimationFrame(gameLoop);
+  }
+
   function resetGame() {
     if (state.animationId !== null) {
       window.cancelAnimationFrame(state.animationId);
@@ -834,14 +914,16 @@
     }
     state.mode = "ready";
     state.level = 1;
+    state.tutorialStep = 1;
     state.score = 0;
     state.timeLeft = LEVEL_TIME;
     state.nodesCollected = 0;
     state.flashTimer = 0;
+    state.successTimer = 0;
     state.lastTime = 0;
     resetPlayer();
     buildObstacles(1);
-    buildTerminals();
+    buildTerminals(1);
     spawnNode();
     updateHUD();
     render();
@@ -886,6 +968,7 @@
 
   startBtn.addEventListener("click", startGame);
   pauseBtn.addEventListener("click", togglePause);
+  if (skipBtn) skipBtn.addEventListener("click", skipTutorial);
   resetBtn.addEventListener("click", resetGame);
 
   // Initialize

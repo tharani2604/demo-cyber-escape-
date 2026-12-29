@@ -1199,13 +1199,13 @@
       e.preventDefault();
     }
     keys.add(e.key);
-    if (e.key === "e" || e.key === "E") {
+    if (!e.repeat && (e.key === "e" || e.key === "E")) {
       const target = terminals.find((t) => !t.hacked && isPlayerNearTerminal(t));
       if (target) interactWithTerminal(target);
     }
-    if (e.key === "p" || e.key === "P") togglePause();
-    if (e.key === "m" || e.key === "M") toggleMute();
-    if ((e.key === "r" || e.key === "R") && state.mode !== "title") restartLevel();
+    if (!e.repeat && (e.key === "p" || e.key === "P")) togglePause();
+    if (!e.repeat && (e.key === "m" || e.key === "M")) toggleMute();
+    if (!e.repeat && (e.key === "r" || e.key === "R") && state.mode !== "title") restartLevel();
   });
 
   canvas.addEventListener("click", (e) => {

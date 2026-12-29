@@ -3,25 +3,73 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cyber Grid — Game</title>
+  <title>CYBER // GRID — Game</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <main class="game-container">
+  <main class="game-shell">
     <header class="hud">
-      <h1 class="game-title">CYBER // GRID</h1>
-      <div class="hud-stats">
+      <div class="hud-brand">
+        <h1 class="game-title">CYBER // GRID</h1>
         <span id="status" class="badge">Ready</span>
-        <span id="score" class="score-readout">Score: 0</span>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric">
+          <span class="metric-label">Level</span>
+          <span id="level" class="metric-value">1</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Time</span>
+          <span id="timer" class="metric-value">60s</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Score</span>
+          <span id="score" class="metric-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-progress">
+        <div class="progress-header">
+          <span class="metric-label">Progress</span>
+          <span id="progressText" class="progress-pct">0%</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
       </div>
     </header>
 
-    <div class="canvas-frame">
-      <canvas id="gameCanvas" width="800" height="500" aria-label="Game canvas"></canvas>
-    </div>
+    <section class="play-layout">
+      <aside class="objective-panel" aria-label="Objective panel">
+        <h2 class="panel-title">Objective</h2>
+        <p id="objectiveText" class="panel-text">
+          Collect <strong>5 Data Nodes</strong> while avoiding security barriers before time runs out.
+        </p>
+
+        <div class="objective-counter">
+          <span>Nodes Collected</span>
+          <span id="nodesCount" class="counter-value">0 / 5</span>
+        </div>
+
+        <div class="panel-divider"></div>
+
+        <h3 class="panel-subtitle">Controls</h3>
+        <ul class="controls-list">
+          <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrow Keys — Move</li>
+          <li><kbd>P</kbd> — Pause / Resume</li>
+          <li><kbd>R</kbd> — Reset</li>
+        </ul>
+      </aside>
+
+      <div class="canvas-frame">
+        <canvas id="gameCanvas" width="800" height="460" aria-label="2D cyber game screen"></canvas>
+      </div>
+    </section>
 
     <footer class="controls">
       <button id="startBtn" type="button">Start</button>
+      <button id="pauseBtn" type="button" disabled>Pause</button>
       <button id="resetBtn" type="button">Reset</button>
     </footer>
   </main>

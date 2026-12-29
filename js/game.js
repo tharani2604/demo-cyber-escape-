@@ -36,6 +36,8 @@
     lastTime: 0,
     animationId: null,
     flashTimer: 0,
+    successMsg: "",
+    successTimer: 0,
   };
 
   const keys = new Set();
@@ -134,10 +136,17 @@
   function interactWithTerminal(target) {
     if (state.mode !== "running" || !target || target.hacked) return;
     target.hacked = true;
-    state.score += target.isObjective ? 250 * state.level : 150 * state.level;
+    const bonus = target.isObjective ? 250 * state.level : 150 * state.level;
+    state.score += bonus;
+
     if (target.isObjective) {
       exitGate.unlocked = true;
+      state.nodesCollected = Math.min(NODES_PER_LEVEL, state.nodesCollected + 1);
+      state.successMsg = `OBJ ACTIVATED! EXIT UNLOCKED (+${bonus})`;
+    } else {
+      state.successMsg = `${target.id} ACTIVATED! (+${bonus})`;
     }
+    state.successTimer = 2.8;
     updateHUD();
   }
 
@@ -211,8 +220,9 @@
     progressTrackEl.setAttribute("aria-valuenow", String(pct));
 
     nodesCountEl.textContent = `${state.nodesCollected} / ${NODES_PER_LEVEL}`;
-    objectiveTextEl.innerHTML =
-      `Collect <strong>${NODES_PER_LEVEL} Data Nodes</strong> in Level ${state.level} while avoiding security barriers.`;
+    objectiveTextEl.innerHTML = exitGate.unlocked
+      ? `<strong>Objective Complete!</strong> Exit gate is <span style="color:#34d399;font-weight:700">OPEN</span> — head to <strong>EXIT</strong>.`
+      : `Activate the <strong>OBJ Terminal</strong> (<kbd>E</kbd>) to unlock the Exit Gate, and collect <strong>${NODES_PER_LEVEL} Data Nodes</strong>.`;
 
     startBtn.disabled = state.mode === "running";
     pauseBtn.disabled = state.mode !== "running" && state.mode !== "paused";
@@ -357,12 +367,22 @@
       ctx.fill();
       ctx.stroke();
 
+      if (term.hacked) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.5)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 22 + Math.sin(state.time * 5) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.shadowBlur = 0;
       ctx.fillStyle = term.hacked ? "#6ee7b7" : "#e6f7ff";
       ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(term.hacked ? "OK" : term.id, tx, ty);
+      ctx.fillText(term.hacked ? (term.isObjective ? "ACTV" : "OK") : term.id, tx, ty);
 
       if (near && !term.hacked) {
         ctx.fillStyle = "rgba(4, 10, 24, 0.85)";
@@ -467,9 +487,38 @@
     ctx.restore();
   }
 
+  function drawSuccessToast() {
+    if (state.successTimer <= 0 || !state.successMsg) return;
+    const alpha = Math.min(1, state.successTimer / 0.6);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const w = 360;
+    const h = 38;
+    const x = (canvas.width - w) / 2;
+    const y = 18;
+    ctx.fillStyle = "rgba(6, 40, 32, 0.9)";
+    ctx.strokeStyle = "#34d399";
+    ctx.shadowColor = "#10b981";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#a7f3d0";
+    ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(state.successMsg, canvas.width / 2, y + h / 2);
+    ctx.restore();
+  }
+
   function update(dt) {
     state.time += dt;
     if (state.flashTimer > 0) state.flashTimer = Math.max(0, state.flashTimer - dt);
+    if (state.successTimer > 0) state.successTimer = Math.max(0, state.successTimer - dt);
 
     particles.forEach((p) => {
       p.x += p.vx * dt;
@@ -624,6 +673,7 @@
     drawNode();
     drawObstacles();
     drawPlayer();
+    drawSuccessToast();
 
     if (state.mode === "ready") {
       drawBanner("CYBER GRID READY", "Press Start and collect the glowing Data Nodes");

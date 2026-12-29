@@ -416,19 +416,27 @@
     const gy = exitGate.y;
     const gw = exitGate.w;
     const gh = exitGate.h;
+    const gatePulse = 0.5 + 0.5 * Math.sin(state.time * (exitGate.unlocked ? 6 : 3));
     ctx.fillStyle = exitGate.unlocked
-      ? "rgba(16, 185, 129, 0.25)"
-      : "rgba(255, 68, 102, 0.22)";
+      ? `rgba(16, 185, 129, ${0.18 + gatePulse * 0.2})`
+      : `rgba(255, 68, 102, ${0.16 + gatePulse * 0.14})`;
     ctx.strokeStyle = exitGate.unlocked ? "#34d399" : "#ff4466";
     ctx.shadowColor = exitGate.unlocked ? "#10b981" : "#ff4466";
-    ctx.shadowBlur = exitGate.unlocked ? 20 : 12;
+    ctx.shadowBlur = exitGate.unlocked ? 18 + gatePulse * 10 : 10 + gatePulse * 6;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.roundRect(gx, gy, gw, gh, 6);
     ctx.fill();
     ctx.stroke();
 
+    // Animated vertical energy scan bar inside exit gate
+    const scanY = gy + 8 + ((state.time * (exitGate.unlocked ? 65 : 28)) % (gh - 16));
     ctx.shadowBlur = 0;
+    ctx.fillStyle = exitGate.unlocked
+      ? "rgba(167, 243, 208, 0.75)"
+      : "rgba(255, 179, 193, 0.5)";
+    ctx.fillRect(gx + 4, scanY, gw - 8, 3);
+
     ctx.fillStyle = exitGate.unlocked ? "#6ee7b7" : "#ffd1dc";
     ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
     ctx.fillText(exitGate.unlocked ? "OPEN" : "LOCK", gx + gw / 2, gy + gh / 2);
@@ -532,7 +540,19 @@
         ctx.stroke();
       }
 
-      // Digital hazard core
+      // Digital hazard core with rotating energy halo
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(state.time * 3.5);
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, h.r + 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
       ctx.fillStyle = "#f59e0b";
       ctx.shadowColor = "#fbbf24";
       ctx.shadowBlur = 14;

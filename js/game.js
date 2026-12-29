@@ -16,8 +16,12 @@
 
   const startBtn = document.getElementById("startBtn");
   const pauseBtn = document.getElementById("pauseBtn");
+  const replayL1Btn = document.getElementById("replayL1Btn");
+  const continueL2Btn = document.getElementById("continueL2Btn");
   const skipBtn = document.getElementById("skipBtn");
   const resetBtn = document.getElementById("resetBtn");
+
+  const TUTORIAL_DONE_KEY = "cyberGridTutorialDone";
 
   if (!canvas || !ctx) {
     console.error("Failed to initialize game canvas.");
@@ -40,6 +44,8 @@
     successMsg: "",
     successTimer: 0,
     tutorialStep: 1, // 1: move, 2: activate terminal, 3: reach exit
+    tutorialDone: localStorage.getItem(TUTORIAL_DONE_KEY) === "true",
+    burstParticles: [],
   };
 
   const keys = new Set();
@@ -253,10 +259,17 @@
       : `Activate all <strong>${total} Terminals</strong> (<kbd>E</kbd> or click) to unlock the Exit Gate.`;
 
     startBtn.disabled = state.mode === "running";
+    startBtn.style.display = state.mode === "levelcomplete" && state.level === 1 ? "none" : "inline-block";
     startBtn.textContent = state.mode === "levelcomplete" ? "Next Level" : "Start";
     pauseBtn.disabled = state.mode !== "running" && state.mode !== "paused";
     pauseBtn.textContent = state.mode === "paused" ? "Resume" : "Pause";
-    if (skipBtn) skipBtn.style.display = state.level === 1 ? "inline-block" : "none";
+    if (replayL1Btn) {
+      replayL1Btn.style.display = state.mode === "levelcomplete" && state.level === 1 ? "inline-block" : "none";
+    }
+    if (continueL2Btn) {
+      continueL2Btn.style.display = state.mode === "levelcomplete" && state.level === 1 ? "inline-block" : "none";
+    }
+    if (skipBtn) skipBtn.style.display = state.level === 1 && state.mode !== "levelcomplete" ? "inline-block" : "none";
   }
 
   function drawBackground() {
@@ -549,6 +562,7 @@
     state.time += dt;
     if (state.flashTimer > 0) state.flashTimer = Math.max(0, state.flashTimer - dt);
     if (state.successTimer > 0) state.successTimer = Math.max(0, state.successTimer - dt);
+    updateBurst(dt);
 
     particles.forEach((p) => {
       p.x += p.vx * dt;
@@ -635,7 +649,12 @@
       player.y - half < exitGate.y + exitGate.h
     ) {
       state.score += 300 * state.level;
+      if (state.level === 1) {
+        state.tutorialDone = true;
+        localStorage.setItem(TUTORIAL_DONE_KEY, "true");
+      }
       state.mode = "levelcomplete";
+      spawnCelebrationBurst();
       updateHUD();
       return;
     }
@@ -734,13 +753,57 @@
     ctx.restore();
   }
 
+  function spawnCelebrationBurst() {
+    state.burstParticles = Array.from({ length: 36 }, (_, i) => {
+      const angle = (Math.PI * 2 * i) / 36;
+      const speed = 70 + Math.random() * 140;
+      return {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 2.5 + Math.random() * 3,
+        color: i % 2 === 0 ? "#34d399" : "#00f0ff",
+        life: 1,
+      };
+    });
+  }
+
+  function updateBurst(dt) {
+    state.burstParticles = state.burstParticles.filter((p) => {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+      p.life -= dt * 0.7;
+      return p.life > 0;
+    });
+  }
+
+  function drawBurst() {
+    if (state.burstParticles.length === 0) return;
+    ctx.save();
+    state.burstParticles.forEach((p) => {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
   function drawLevelCompleteScreen() {
     ctx.save();
     ctx.fillStyle = "rgba(4, 20, 16, 0.82)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const w = 440;
-    const h = 160;
+    drawBurst();
+
+    const w = 460;
+    const h = 172;
     const x = (canvas.width - w) / 2;
     const y = (canvas.height - h) / 2;
 
@@ -762,17 +825,33 @@
     ctx.font = "800 28px 'Segoe UI', system-ui, sans-serif";
     ctx.fillText(`LEVEL ${state.level} COMPLETE`, canvas.width / 2, y + 42);
 
+    ctx.fillStyle = "#a7f3d0";
+    ctx.font = "600 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(
+      state.level === 1
+        ? "Tutorial complete — all objectives cleared!"
+        : "All terminals hacked & exit reached!",
+      canvas.width / 2,
+      y + 74
+    );
+
     ctx.fillStyle = "#d1fae5";
-    ctx.font = "500 15px 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "500 14px 'Segoe UI', system-ui, sans-serif";
     ctx.fillText(
       `Time Left: ${Math.max(0, Math.ceil(state.timeLeft))}s  |  Score: ${state.score}`,
       canvas.width / 2,
-      y + 84
+      y + 104
     );
 
     ctx.fillStyle = "#93c5e8";
     ctx.font = "400 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("Click Next Level to continue or Reset to restart", canvas.width / 2, y + 120);
+    ctx.fillText(
+      state.level === 1
+        ? "Choose Replay Level 1 or Continue to Level 2 below"
+        : "Click Next Level to continue or Reset to restart",
+      canvas.width / 2,
+      y + 138
+    );
     ctx.restore();
   }
 
@@ -841,7 +920,7 @@
     update(dt);
     render();
 
-    if (state.mode === "running") {
+    if (state.mode === "running" || state.burstParticles.length > 0) {
       state.animationId = window.requestAnimationFrame(gameLoop);
     } else {
       state.animationId = null;
@@ -886,8 +965,31 @@
     }
   }
 
-  function skipTutorial() {
-    if (state.level !== 1) return;
+  function replayLevel1() {
+    if (state.animationId !== null) {
+      window.cancelAnimationFrame(state.animationId);
+      state.animationId = null;
+    }
+    state.level = 1;
+    state.tutorialStep = 1;
+    state.nodesCollected = 0;
+    state.timeLeft = LEVEL_TIME;
+    state.flashTimer = 0;
+    state.successTimer = 0;
+    state.burstParticles = [];
+    state.mode = "running";
+    state.lastTime = 0;
+    resetPlayer();
+    buildObstacles(1);
+    buildTerminals(1);
+    spawnNode();
+    updateHUD();
+    state.animationId = window.requestAnimationFrame(gameLoop);
+  }
+
+  function continueToLevel2() {
+    state.tutorialDone = true;
+    localStorage.setItem(TUTORIAL_DONE_KEY, "true");
     if (state.animationId !== null) {
       window.cancelAnimationFrame(state.animationId);
       state.animationId = null;
@@ -897,6 +999,7 @@
     state.timeLeft = LEVEL_TIME;
     state.flashTimer = 0;
     state.successTimer = 0;
+    state.burstParticles = [];
     state.mode = "running";
     state.lastTime = 0;
     resetPlayer();
@@ -907,23 +1010,30 @@
     state.animationId = window.requestAnimationFrame(gameLoop);
   }
 
+  function skipTutorial() {
+    if (state.level !== 1) return;
+    continueToLevel2();
+  }
+
   function resetGame() {
     if (state.animationId !== null) {
       window.cancelAnimationFrame(state.animationId);
       state.animationId = null;
     }
+    const startLevel = state.tutorialDone ? 2 : 1;
     state.mode = "ready";
-    state.level = 1;
+    state.level = startLevel;
     state.tutorialStep = 1;
     state.score = 0;
     state.timeLeft = LEVEL_TIME;
     state.nodesCollected = 0;
     state.flashTimer = 0;
     state.successTimer = 0;
+    state.burstParticles = [];
     state.lastTime = 0;
     resetPlayer();
-    buildObstacles(1);
-    buildTerminals(1);
+    buildObstacles(startLevel);
+    buildTerminals(startLevel);
     spawnNode();
     updateHUD();
     render();
@@ -968,12 +1078,17 @@
 
   startBtn.addEventListener("click", startGame);
   pauseBtn.addEventListener("click", togglePause);
+  if (replayL1Btn) replayL1Btn.addEventListener("click", replayLevel1);
+  if (continueL2Btn) continueL2Btn.addEventListener("click", continueToLevel2);
   if (skipBtn) skipBtn.addEventListener("click", skipTutorial);
   resetBtn.addEventListener("click", resetGame);
 
-  // Initialize
-  buildObstacles(1);
-  buildTerminals();
+  // Initialize (skip tutorial automatically if already completed)
+  if (state.tutorialDone) {
+    state.level = 2;
+  }
+  buildObstacles(state.level);
+  buildTerminals(state.level);
   spawnNode();
   updateHUD();
   render();
